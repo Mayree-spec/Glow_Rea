@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Auth from './components/Auth';
+import Dashboard from './components/Dashboard';
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -20,28 +21,7 @@ export default function App() {
   };
 
   if (user) {
-    return (
-      <div className="min-h-screen bg-glow-greyDark text-white p-8">
-        <div className="max-w-4xl mx-auto flex justify-between items-center border-b border-glow-greyBorder pb-4">
-          <h1 className="text-2xl font-bold text-glow-pink">Glow Rea</h1>
-          <div className="flex items-center gap-4">
-            <span className="text-glow-greyText">Welcome, <strong className="text-white">{user.name}</strong> ({user.role})</span>
-            <button
-              onClick={handleLogout}
-              className="px-4 py-2 bg-glow-greyCard hover:bg-glow-greyBorder text-white text-sm rounded-lg transition-colors"
-            >
-              Log Out
-            </button>
-          </div>
-        </div>
-        <div className="max-w-4xl mx-auto mt-12 text-center">
-          <h2 className="text-3xl font-semibold mb-4">Phase 1 Complete! 🎉</h2>
-          <p className="text-glow-greyText">
-            You are logged in. Next up: building the Story management engine (Phase 2).
-          </p>
-        </div>
-      </div>
-    );
+    return <Dashboard user={user} onLogout={handleLogout} />;
   }
 
   if (showAuth) {
