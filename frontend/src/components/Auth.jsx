@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
 export default function Auth({ onLoginSuccess }) {
   const [isLogin, setIsLogin] = useState(true);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    password: '',
-    role: 'READER'
+    password: ''
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -23,12 +24,12 @@ export default function Auth({ onLoginSuccess }) {
     setLoading(true);
 
     const endpoint = isLogin ? '/auth/login' : '/auth/register';
-    const payload = isLogin 
+    const payload = isLogin
       ? { email: formData.email, password: formData.password }
-      : formData;
+      : { name: formData.name, email: formData.email, password: formData.password };
 
     try {
-      const response = await fetch(`http://localhost:5000${endpoint}`, {
+      const response = await fetch(`${API_BASE}${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -55,10 +56,10 @@ export default function Auth({ onLoginSuccess }) {
     <div className="min-h-screen flex items-center justify-center bg-glow-greyDark text-white p-4">
       <div className="w-full max-w-md p-8 bg-glow-greyCard rounded-2xl shadow-2xl border border-glow-greyBorder">
         <h2 className="text-3xl font-bold text-center text-glow-pink mb-2">
-          Glow Rea
+          Elixir Creative
         </h2>
         <p className="text-center text-glow-greyText text-sm mb-6">
-          {isLogin ? 'Welcome back! Log in to continue.' : 'Create an account to start writing.'}
+          {isLogin ? 'Welcome back! Log in to continue.' : 'Create a reader account to start reading.'}
         </p>
 
         {error && (
@@ -118,21 +119,6 @@ export default function Auth({ onLoginSuccess }) {
               </button>
             </div>
           </div>
-
-          {!isLogin && (
-            <div>
-              <label className="block text-xs font-semibold text-glow-greyText mb-1">I am a</label>
-              <select
-                name="role"
-                value={formData.role}
-                onChange={handleChange}
-                className="w-full px-4 py-2 bg-glow-greyDark border border-glow-greyBorder rounded-lg focus:outline-none focus:border-glow-pink text-white"
-              >
-                <option value="READER">Reader</option>
-                <option value="AUTHOR">Author / Writer</option>
-              </select>
-            </div>
-          )}
 
           <button
             type="submit"

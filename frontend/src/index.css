@@ -4,9 +4,48 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  margin: 0;
-  background-color: #1E1E24;
-  color: #FFFFFF;
-  font-family: 'Poppins', system-ui, sans-serif;
+@layer base {
+  :root,
+  [data-theme='light'] {
+    --bg: #FAF7F2;
+    --surface: #F2EDE4;
+    --border: #D9DADF;
+    --text: #2B3245;
+    --text-h: #2B3245;
+    --text-muted: #8E94A0;
+
+    --accent: #2B3245;
+    --accent-contrast: #FAF7F2;
+    --accent-bg: rgba(43, 50, 69, 0.08);
+    --accent-border: rgba(43, 50, 69, 0.35);
+
+    --social-bg: #FFFFFF;
+    --shadow: 0 4px 14px rgba(43, 50, 69, 0.08);
+  }
+
+  :root[data-theme='dark'],
+  .dark {
+    --bg: #1E1B26;
+    --surface: #2A2633;
+    --border: rgba(201, 204, 211, 0.22);
+    --text: #F2EEF3;
+    --text-h: #F2EEF3;
+    --text-muted: #C9CCD3;
+
+    --accent: #F4A6C0;
+    --accent-contrast: #1E1B26;
+    --accent-bg: rgba(244, 166, 192, 0.14);
+    --accent-border: rgba(244, 166, 192, 0.48);
+
+    --social-bg: #2A2633;
+    --shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: 'Poppins', system-ui, sans-serif;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
 }

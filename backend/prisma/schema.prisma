@@ -3,19 +3,110 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
 
+enum Role {
+  READER
+  AUTHOR
+  ADMIN
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+  PAST_DUE
+}
+
 model User {
+  id            String         @id @default(uuid())
+  name          String
+  email         String         @unique
+  password      String
+  role          Role           @default(READER)
+  stories       Story[]        @relation("AuthorStories")
+  comments      Comment[]
+  subscriptions Subscription[]
+  payments      Payment[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Story {
+  id          String    @id @default(uuid())
+  title       String
+  description String?
+  coverUrl    String?
+  genre       String?
+  published   Boolean   @default(false)
+  isPremium   Boolean   @default(false)
+  authorId    String
+  author      User      @relation("AuthorStories", fields: [authorId], references: [id], onDelete: Cascade)
+  chapters    Chapter[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Chapter {
+  id        String    @id @default(uuid())
+  title     String
+  content   String    @db.Text
+  order     Int       @default(1)
+  published Boolean   @default(false)
+  isPremium Boolean   @default(false)
+  storyId   String
+  story     Story     @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  comments  Comment[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Comment {
   id        String   @id @default(uuid())
-  name      String
-  email     String   @unique
-  password  String
-  role      String @default("READER")
+  content   String   @db.Text
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chapterId String
+  chapter   Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
 
-  @@map("users")
+model Plan {
+  id            String         @id @default(uuid())
+  name          String
+  amountKobo    Int
+  interval      String         // e.g. "monthly", "yearly"
+  paystackCode  String?
+  active        Boolean        @default(true)
+  subscriptions Subscription[]
+  createdAt     DateTime       @default(now())
+}
+
+model Subscription {
+  id                String             @id @default(uuid())
+  userId            String
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId            String
+  plan              Plan               @relation(fields: [planId], references: [id])
+  status            SubscriptionStatus @default(ACTIVE)
+  paystackReference String?            @unique
+  subscriptionCode  String?
+  currentPeriodEnd  DateTime
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+}
+
+model Payment {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reference String   @unique
+  amount    Int
+  currency  String   @default("NGN")
+  status    String
+  createdAt DateTime @default(now())
 }
