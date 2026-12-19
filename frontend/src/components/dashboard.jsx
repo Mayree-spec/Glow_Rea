@@ -22,6 +22,14 @@ import { downloadStoryAsEpub, formatStoryBlurbForWattpad } from '../utils/publis
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
+const getCoverSrc = (coverUrl) => {
+  if (!coverUrl) return '';
+  if (coverUrl.startsWith('http://localhost:5000')) {
+    return `${API_BASE}${coverUrl.replace('http://localhost:5000', '')}`;
+  }
+  return coverUrl.startsWith('http') ? coverUrl : `${API_BASE}${coverUrl}`;
+};
+
 export default function Dashboard({ user, onLogout, onSwitchToReader }) {
   const [stories, setStories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -391,153 +399,164 @@ export default function Dashboard({ user, onLogout, onSwitchToReader }) {
               {stories.map((story) => {
                 const isExporting = exportingStoryId === story.id;
                 const isCopied = copiedStoryId === story.id;
+                const coverSrc = getCoverSrc(story.coverUrl);
 
                 return (
                   <div
                     key={story.id}
-                    className="border rounded-xl p-5 sm:p-6 flex flex-col justify-between transition-all shadow-lg"
+                    className="border rounded-xl overflow-hidden flex flex-col justify-between transition-all shadow-lg"
                     style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
                   >
-                    <div>
-                      <div className="flex justify-between items-start gap-2 mb-3">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className="text-xs px-2.5 py-1 border rounded-full font-medium"
-                            style={{
-                              backgroundColor: 'var(--accent-bg)',
-                              borderColor: 'var(--accent-border)',
-                              color: 'var(--accent)'
-                            }}
-                          >
-                            {story.genre || 'General'}
-                          </span>
-                          {story.isPremium && (
+                    {coverSrc && (
+                      <img
+                        src={coverSrc}
+                        alt={story.title}
+                        className="w-full h-40 object-cover border-b"
+                        style={{ borderColor: 'var(--border)' }}
+                      />
+                    )}
+                    <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between">
+                      <div>
+                        <div className="flex justify-between items-start gap-2 mb-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span
-                              className="text-xs px-2.5 py-1 border rounded-full font-semibold inline-flex items-center gap-1"
+                              className="text-xs px-2.5 py-1 border rounded-full font-medium"
                               style={{
                                 backgroundColor: 'var(--accent-bg)',
                                 borderColor: 'var(--accent-border)',
                                 color: 'var(--accent)'
                               }}
                             >
-                              <Sparkles size={11} /> Premium
+                              {story.genre || 'General'}
                             </span>
-                          )}
+                            {story.isPremium && (
+                              <span
+                                className="text-xs px-2.5 py-1 border rounded-full font-semibold inline-flex items-center gap-1"
+                                style={{
+                                  backgroundColor: 'var(--accent-bg)',
+                                  borderColor: 'var(--accent-border)',
+                                  color: 'var(--accent)'
+                                }}
+                              >
+                                <Sparkles size={11} /> Premium
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+                              <FileText size={14} /> {story._count?.chapters || 0}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteStory(story.id, story.title)}
+                              title="Delete story"
+                              aria-label={`Delete ${story.title}`}
+                              className="hover:text-red-400 transition-colors p-1.5 rounded-md hover:bg-red-500/10"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
-                            <FileText size={14} /> {story._count?.chapters || 0}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteStory(story.id, story.title)}
-                            title="Delete story"
-                            aria-label={`Delete ${story.title}`}
-                            className="hover:text-red-400 transition-colors p-1.5 rounded-md hover:bg-red-500/10"
-                            style={{ color: 'var(--text-muted)' }}
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      </div>
-                      <h3 className="text-lg sm:text-xl font-bold mb-2 break-words" style={{ color: 'var(--text-h)' }}>
-                        {story.title}
-                      </h3>
-                      <p className="text-sm line-clamp-3 mb-4" style={{ color: 'var(--text-muted)' }}>
-                        {story.description || 'No description provided.'}
-                      </p>
-                    </div>
-
-                    <div
-                      className="pt-4 border-t space-y-3 text-xs"
-                      style={{ borderColor: 'var(--border)' }}
-                    >
-                      <div className="flex flex-wrap justify-between items-center gap-2">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleTogglePublish(story.id, story.published)}
-                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full font-medium transition-colors border ${
-                              story.published
-                                ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30 hover:bg-emerald-500/20'
-                                : 'bg-amber-500/10 text-amber-500 border-amber-500/30 hover:bg-amber-500/20'
-                            }`}
-                          >
-                            {story.published ? <Globe size={13} /> : <Lock size={13} />}
-                            {story.published ? 'Published' : 'Draft'}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleToggleStoryPremium(story.id, story.isPremium)}
-                            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full font-medium transition-colors border"
-                            style={
-                              story.isPremium
-                                ? {
-                                    backgroundColor: 'var(--accent-bg)',
-                                    borderColor: 'var(--accent-border)',
-                                    color: 'var(--accent)'
-                                  }
-                                : {
-                                    backgroundColor: 'var(--bg)',
-                                    borderColor: 'var(--border)',
-                                    color: 'var(--text-muted)'
-                                  }
-                            }
-                          >
-                            <Sparkles size={12} />
-                            {story.isPremium ? 'Premium' : 'Free'}
-                          </button>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => setSelectedStory(story)}
-                          className="hover:underline font-semibold text-sm py-1"
-                          style={{ color: 'var(--accent)' }}
-                        >
-                          Open Editor →
-                        </button>
+                        <h3 className="text-lg sm:text-xl font-bold mb-2 break-words" style={{ color: 'var(--text-h)' }}>
+                          {story.title}
+                        </h3>
+                        <p className="text-sm line-clamp-3 mb-4" style={{ color: 'var(--text-muted)' }}>
+                          {story.description || 'No description provided.'}
+                        </p>
                       </div>
 
-                      <div className="flex items-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          disabled={isExporting}
-                          onClick={() => handleExportEpub(story)}
-                          className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 border rounded-lg font-medium transition-colors disabled:opacity-50"
-                          style={{
-                            backgroundColor: 'var(--bg)',
-                            borderColor: 'var(--border)',
-                            color: 'var(--text-muted)'
-                          }}
-                        >
-                          <BookDown size={13} />
-                          {isExporting ? 'Exporting...' : 'EPUB'}
-                        </button>
+                      <div
+                        className="pt-4 border-t space-y-3 text-xs"
+                        style={{ borderColor: 'var(--border)' }}
+                      >
+                        <div className="flex flex-wrap justify-between items-center gap-2">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleTogglePublish(story.id, story.published)}
+                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full font-medium transition-colors border ${
+                                story.published
+                                  ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30 hover:bg-emerald-500/20'
+                                  : 'bg-amber-500/10 text-amber-500 border-amber-500/30 hover:bg-amber-500/20'
+                              }`}
+                            >
+                              {story.published ? <Globe size={13} /> : <Lock size={13} />}
+                              {story.published ? 'Published' : 'Draft'}
+                            </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handleCopyWattpadBlurb(story)}
-                          className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 border rounded-lg font-medium transition-colors"
-                          style={{
-                            backgroundColor: 'var(--bg)',
-                            borderColor: 'var(--border)',
-                            color: 'var(--text-muted)'
-                          }}
-                        >
-                          {isCopied ? (
-                            <>
-                              <Check size={13} className="text-emerald-500" />
-                              <span className="text-emerald-500">Copied</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy size={13} />
-                              <span>Wattpad Blurb</span>
-                            </>
-                          )}
-                        </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStoryPremium(story.id, story.isPremium)}
+                              className="flex items-center gap-1 px-2.5 py-1.5 rounded-full font-medium transition-colors border"
+                              style={
+                                story.isPremium
+                                  ? {
+                                      backgroundColor: 'var(--accent-bg)',
+                                      borderColor: 'var(--accent-border)',
+                                      color: 'var(--accent)'
+                                    }
+                                  : {
+                                      backgroundColor: 'var(--bg)',
+                                      borderColor: 'var(--border)',
+                                      color: 'var(--text-muted)'
+                                    }
+                              }
+                            >
+                              <Sparkles size={12} />
+                              {story.isPremium ? 'Premium' : 'Free'}
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setSelectedStory(story)}
+                            className="hover:underline font-semibold text-sm py-1"
+                            style={{ color: 'var(--accent)' }}
+                          >
+                            Open Editor →
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={isExporting}
+                            onClick={() => handleExportEpub(story)}
+                            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 border rounded-lg font-medium transition-colors disabled:opacity-50"
+                            style={{
+                              backgroundColor: 'var(--bg)',
+                              borderColor: 'var(--border)',
+                              color: 'var(--text-muted)'
+                            }}
+                          >
+                            <BookDown size={13} />
+                            {isExporting ? 'Exporting...' : 'EPUB'}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleCopyWattpadBlurb(story)}
+                            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 border rounded-lg font-medium transition-colors"
+                            style={{
+                              backgroundColor: 'var(--bg)',
+                              borderColor: 'var(--border)',
+                              color: 'var(--text-muted)'
+                            }}
+                          >
+                            {isCopied ? (
+                              <>
+                                <Check size={13} className="text-emerald-500" />
+                                <span className="text-emerald-500">Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy size={13} />
+                                <span>Wattpad Blurb</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>

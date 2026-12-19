@@ -19,6 +19,14 @@ import ThemeToggle from './ThemeToggle';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
+const getCoverSrc = (coverUrl) => {
+  if (!coverUrl) return '';
+  if (coverUrl.startsWith('http://localhost:5000')) {
+    return `${API_BASE}${coverUrl.replace('http://localhost:5000', '')}`;
+  }
+  return coverUrl.startsWith('http') ? coverUrl : `${API_BASE}${coverUrl}`;
+};
+
 export default function StoryEditor({ story, onBack }) {
   const [chapters, setChapters] = useState([]);
   const [loadingChapters, setLoadingChapters] = useState(true);
@@ -123,6 +131,7 @@ export default function StoryEditor({ story, onBack }) {
       story.description = data.description;
       story.coverUrl = data.coverUrl;
 
+      setCoverFile(null);
       setShowSettingsModal(false);
       setMessage('Story settings updated successfully!');
     } catch (err) {
@@ -330,6 +339,7 @@ export default function StoryEditor({ story, onBack }) {
   const activeChapterIndex = activeChapter
     ? chapters.findIndex((c) => c.id === activeChapter.id)
     : -1;
+  const currentCoverSrc = getCoverSrc(story.coverUrl);
 
   return (
     <div
@@ -767,6 +777,14 @@ export default function StoryEditor({ story, onBack }) {
                 <label className="block text-xs mb-1 font-semibold" style={{ color: 'var(--text-muted)' }}>
                   Cover Image File
                 </label>
+                {currentCoverSrc && !coverFile && (
+                  <img
+                    src={currentCoverSrc}
+                    alt={story.title}
+                    className="w-full h-36 object-cover rounded-lg mb-2.5 border"
+                    style={{ borderColor: 'var(--border)' }}
+                  />
+                )}
                 <div className="flex items-center gap-3">
                   <label
                     className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg cursor-pointer transition-colors text-xs sm:text-sm min-w-0 border"

@@ -5,6 +5,14 @@ import ThemeToggle from './ThemeToggle';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
+const getCoverSrc = (coverUrl) => {
+  if (!coverUrl) return '';
+  if (coverUrl.startsWith('http://localhost:5000')) {
+    return `${API_BASE}${coverUrl.replace('http://localhost:5000', '')}`;
+  }
+  return coverUrl.startsWith('http') ? coverUrl : `${API_BASE}${coverUrl}`;
+};
+
 export default function ReaderView({ user, onSwitchToAuthor, onLogout }) {
   const [stories, setStories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -449,6 +457,8 @@ export default function ReaderView({ user, onSwitchToAuthor, onLogout }) {
 
   // --- 2. Story Detail & Chapter Selection View ---
   if (selectedStory) {
+    const coverSrc = getCoverSrc(selectedStory.coverUrl);
+
     return (
       <div
         className="min-h-screen p-4 sm:p-6 md:p-10 transition-colors"
@@ -476,9 +486,9 @@ export default function ReaderView({ user, onSwitchToAuthor, onLogout }) {
             style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
           >
             <div className="flex flex-col md:flex-row gap-6">
-              {selectedStory.coverUrl ? (
+              {coverSrc ? (
                 <img
-                  src={selectedStory.coverUrl}
+                  src={coverSrc}
                   alt={selectedStory.title}
                   className="w-full md:w-48 h-60 sm:h-64 object-cover rounded-xl border shadow-md"
                   style={{ borderColor: 'var(--border)' }}
@@ -836,31 +846,32 @@ export default function ReaderView({ user, onSwitchToAuthor, onLogout }) {
           >
             <BookOpen size={44} className="mx-auto mb-4 opacity-70" style={{ color: 'var(--accent)' }} />
             <h3 className="text-lg sm:text-xl font-semibold mb-2" style={{ color: 'var(--text-h)' }}>
-              No published stories found
+              No stories found
             </h3>
-            <p className="text-xs sm:text-sm">
-              Try searching for something else or check back soon!
-            </p>
+            <p className="text-sm">Try adjusting your search or selecting another genre.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-            {filteredStories.map((story) => (
-              <div
-                key={story.id}
-                onClick={() => handleOpenStory(story)}
-                className="border rounded-2xl overflow-hidden transition-all shadow-xl cursor-pointer group flex flex-col justify-between"
-                style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
-              >
-                <div>
-                  {story.coverUrl ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+            {filteredStories.map((story) => {
+              const coverSrc = getCoverSrc(story.coverUrl);
+
+              return (
+                <article
+                  key={story.id}
+                  onClick={() => handleOpenStory(story)}
+                  className="border rounded-2xl overflow-hidden cursor-pointer transition-all hover:-translate-y-1 shadow-xl flex flex-col"
+                  style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--border)' }}
+                >
+                  {coverSrc ? (
                     <img
-                      src={story.coverUrl}
+                      src={coverSrc}
                       alt={story.title}
-                      className="w-full h-44 sm:h-48 object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-48 object-cover border-b"
+                      style={{ borderColor: 'var(--border)' }}
                     />
                   ) : (
                     <div
-                      className="w-full h-44 sm:h-48 border-b flex items-center justify-center font-bold text-3xl transition-colors"
+                      className="w-full h-48 border-b flex items-center justify-center font-extrabold text-4xl"
                       style={{
                         backgroundColor: 'var(--bg)',
                         borderColor: 'var(--border)',
@@ -870,56 +881,64 @@ export default function ReaderView({ user, onSwitchToAuthor, onLogout }) {
                       {story.title.charAt(0)}
                     </div>
                   )}
-                  <div className="p-5 sm:p-6">
-                    <div className="flex flex-wrap items-center gap-2 mb-2">
-                      <span
-                        className="text-xs px-2.5 py-1 border rounded-full font-medium inline-block"
-                        style={{
-                          backgroundColor: 'var(--accent-bg)',
-                          borderColor: 'var(--accent-border)',
-                          color: 'var(--accent)'
-                        }}
-                      >
-                        {story.genre}
-                      </span>
-                      {story.isPremium && (
+
+                  <div className="p-5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 mb-2.5">
                         <span
-                          className="text-xs px-2.5 py-1 border rounded-full font-semibold inline-flex items-center gap-1"
+                          className="text-[11px] px-2.5 py-0.5 border rounded-full font-medium"
                           style={{
                             backgroundColor: 'var(--accent-bg)',
                             borderColor: 'var(--accent-border)',
                             color: 'var(--accent)'
                           }}
                         >
-                          <Sparkles size={11} /> Premium
+                          {story.genre}
                         </span>
-                      )}
+                        {story.isPremium && (
+                          <span
+                            className="text-[11px] px-2.5 py-0.5 border rounded-full font-semibold inline-flex items-center gap-1"
+                            style={{
+                              backgroundColor: 'var(--accent-bg)',
+                              borderColor: 'var(--accent-border)',
+                              color: 'var(--accent)'
+                            }}
+                          >
+                            <Sparkles size={11} /> Premium
+                          </span>
+                        )}
+                      </div>
+
+                      <h3
+                        className="text-lg font-bold mb-1 line-clamp-1"
+                        style={{ color: 'var(--text-h)' }}
+                      >
+                        {story.title}
+                      </h3>
+                      <p className="text-xs mb-3" style={{ color: 'var(--text-muted)' }}>
+                        By {story.author?.name || 'Anonymous'}
+                      </p>
+                      <p
+                        className="text-xs sm:text-sm line-clamp-2 mb-4"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {story.description || 'No synopsis provided.'}
+                      </p>
                     </div>
-                    <h3
-                      className="text-lg sm:text-xl font-bold mb-1 transition-colors break-words"
-                      style={{ color: 'var(--text-h)' }}
+
+                    <div
+                      className="pt-3 border-t flex items-center justify-between text-xs"
+                      style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
                     >
-                      {story.title}
-                    </h3>
-                    <p className="text-xs mb-3" style={{ color: 'var(--text-muted)' }}>
-                      By {story.author?.name}
-                    </p>
-                    <p className="text-sm line-clamp-2" style={{ color: 'var(--text-muted)' }}>
-                      {story.description || 'No synopsis provided.'}
-                    </p>
+                      <span>{story._count?.chapters ?? 0} published chapters</span>
+                      <span className="font-semibold" style={{ color: 'var(--accent)' }}>
+                        Read Story →
+                      </span>
+                    </div>
                   </div>
-                </div>
-                <div
-                  className="px-5 sm:px-6 pb-5 sm:pb-6 pt-2 border-t flex justify-between items-center text-xs"
-                  style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
-                >
-                  <span>{story._count?.chapters || 0} published chapters</span>
-                  <span className="font-semibold group-hover:underline" style={{ color: 'var(--accent)' }}>
-                    Read Story →
-                  </span>
-                </div>
-              </div>
-            ))}
+                </article>
+              );
+            })}
           </div>
         )}
       </main>
