@@ -14,6 +14,12 @@ const app = express();
 const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret';
 
+const RESET_TOKEN_TTL_MINUTES = Number(process.env.RESET_TOKEN_TTL_MINUTES || 30);
+const PRIMARY_FRONTEND_URL = (process.env.FRONTEND_URL || 'https://glow-rea.vercel.app')
+  .split(',')[0]
+  .trim()
+  .replace(/\/+$/, '');
+
 const SUPABASE_BUCKET = process.env.SUPABASE_COVER_BUCKET || 'story-covers';
 const supabase =
   process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -49,6 +55,54 @@ app.use(
     allowedHeaders: ['Content-Type', 'Authorization']
   })
 );
+
+function hashResetToken(rawToken) {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
+}
+
+async function sendPasswordResetEmail({ to, name, resetUrl }) {
+  const apiKey = process.env.RESEND_API_KEY;
+  const fromAddress = process.env.EMAIL_FROM || 'Elixir <onboarding@resend.dev>';
+
+  if (!apiKey) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[DEV] Password reset link for ${to}: ${resetUrl}`);
+      return;
+    }
+    throw new Error('RESEND_API_KEY is not configured');
+  }
+
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      from: fromAddress,
+      to: [to],
+      subject: 'Reset your Elixir (GLOW_REA) password',
+      html: `
+        <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937;">
+          <h2>Password Reset Request</h2>
+          <p>Hi ${name || 'there'},</p>
+          <p>We received a request to reset your Elixir password. Click the button below to choose a new password:</p>
+          <p style="margin: 24px 0;">
+            <a href="${resetUrl}" style="background: #7c3aed; color: #ffffff; padding: 12px 20px; border-radius: 6px; text-decoration: none; display: inline-block;">
+              Reset Password
+            </a>
+          </p>
+          <p>This link expires in ${RESET_TOKEN_TTL_MINUTES} minutes. If you didn't request this, you can safely ignore this email.</p>
+        </div>
+      `
+    })
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`Resend API error (${response.status}): ${errText}`);
+  }
+}
 
 // Helper: check if a user currently has an active, unexpired subscription
 async function hasActiveSubscription(userId) {
@@ -279,17 +333,33 @@ const authenticateToken = (req, res, next) => {
   });
 };
 
-// Base Route
+// Base & Health Routes
 app.get('/', (req, res) => {
   res.send('GLOW_REA API Server Running');
+});
+
+// Keep-alive health check (touches PostgreSQL via Prisma to help prevent inactivity pause)
+app.get('/api/health', async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: 'ok', db: 'connected', timestamp: new Date().toISOString() });
+  } catch (err) {
+    console.error('Health check DB error:', err);
+    res.status(503).json({ status: 'error', db: 'unreachable' });
+  }
 });
 
 // Authentication Routes
 app.post('/auth/register', async (req, res) => {
   try {
     const { name, email, password } = req.body;
+    const normalizedEmail = (email || '').trim().toLowerCase();
 
-    const existingUser = await prisma.user.findUnique({ where: { email } });
+    if (!name || !normalizedEmail || !password) {
+      return res.status(400).json({ error: 'Name, email, and password are required' });
+    }
+
+    const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (existingUser) {
       return res.status(400).json({ error: 'Email already exists' });
     }
@@ -297,8 +367,8 @@ app.post('/auth/register', async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
       data: {
-        name,
-        email,
+        name: name.trim(),
+        email: normalizedEmail,
         password: hashedPassword,
         role: 'READER'
       }
@@ -323,8 +393,9 @@ app.post('/auth/register', async (req, res) => {
 app.post('/auth/login', async (req, res) => {
   try {
     const { email, password } = req.body;
+    const normalizedEmail = (email || '').trim().toLowerCase();
 
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (!user) {
       return res.status(400).json({ error: 'Invalid credentials' });
     }
@@ -347,6 +418,86 @@ app.post('/auth/login', async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to log in', details: err.message });
+  }
+});
+
+// Request a password reset email (always returns 200 to avoid account enumeration)
+app.post('/auth/forgot-password', async (req, res) => {
+  const genericMessage = 'If an account with that email exists, a password reset link has been sent.';
+  try {
+    const normalizedEmail = (req.body?.email || '').trim().toLowerCase();
+    if (!normalizedEmail) {
+      return res.status(400).json({ error: 'Email is required' });
+    }
+
+    const user = await prisma.user.findUnique({ where: { email: normalizedEmail } });
+    if (!user) {
+      return res.json({ message: genericMessage });
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = hashResetToken(rawToken);
+    const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MINUTES * 60 * 1000);
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: expiresAt
+      }
+    });
+
+    const resetUrl = `${PRIMARY_FRONTEND_URL}/reset-password?token=${rawToken}`;
+    await sendPasswordResetEmail({
+      to: user.email,
+      name: user.name,
+      resetUrl
+    });
+
+    return res.json({ message: genericMessage });
+  } catch (err) {
+    console.error('Forgot password error:', err);
+    return res.status(500).json({ error: 'Failed to process password reset request' });
+  }
+});
+
+// Complete password reset using single-use token
+app.post('/auth/reset-password', async (req, res) => {
+  try {
+    const { token, newPassword } = req.body;
+    if (!token || typeof token !== 'string') {
+      return res.status(400).json({ error: 'Reset token is required' });
+    }
+    if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters' });
+    }
+
+    const tokenHash = hashResetToken(token.trim());
+    const user = await prisma.user.findFirst({
+      where: {
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: { gt: new Date() }
+      }
+    });
+
+    if (!user) {
+      return res.status(400).json({ error: 'Invalid or expired reset token' });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        password: hashedPassword,
+        passwordResetTokenHash: null,
+        passwordResetExpiresAt: null
+      }
+    });
+
+    return res.json({ message: 'Password has been reset successfully. You can now log in.' });
+  } catch (err) {
+    console.error('Reset password error:', err);
+    return res.status(500).json({ error: 'Failed to reset password' });
   }
 });
 

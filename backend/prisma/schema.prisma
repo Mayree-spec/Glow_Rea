@@ -22,17 +22,19 @@ enum SubscriptionStatus {
 }
 
 model User {
-  id            String         @id @default(uuid())
-  name          String
-  email         String         @unique
-  password      String
-  role          Role           @default(READER)
-  stories       Story[]        @relation("AuthorStories")
-  comments      Comment[]
-  subscriptions Subscription[]
-  payments      Payment[]
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id                     String         @id @default(uuid())
+  name                   String
+  email                  String         @unique
+  password               String
+  role                   Role           @default(READER)
+  passwordResetTokenHash String?        @unique
+  passwordResetExpiresAt DateTime?
+  stories                Story[]        @relation("AuthorStories")
+  comments               Comment[]
+  subscriptions          Subscription[]
+  payments               Payment[]
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
 }
 
 model Story {
